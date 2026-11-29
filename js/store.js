@@ -73,15 +73,20 @@ export async function syncFromPublished(onProgress) {
     const lc = local.get(rc.id);
     return !lc || (!lc.dirty && rc.updatedAt > lc.updatedAt);
   });
-  for (const rc of todo) {
-    onProgress?.(++i, todo.length);
-    try {
-      const [front, back] = await Promise.all([fetchBlob('collection/' + rc.front), rc.back ? fetchBlob('collection/' + rc.back).catch(() => null) : null]);
-      const lc = local.get(rc.id);
-      await put({ ...clean(rc), front, back, published: { front: rc.front, back: rc.back || null }, dirty: false });
-      lc ? updated++ : added++;
-    } catch (e) { console.warn('could not fetch', rc.venue, e); }
-  }
+  // fetch six coasters at a time so a first visit is quick
+  const queue = [...todo];
+  const worker = async () => {
+    for (let rc; (rc = queue.shift());) {
+      try {
+        const [front, back] = await Promise.all([fetchBlob('collection/' + rc.front), rc.back ? fetchBlob('collection/' + rc.back).catch(() => null) : null]);
+        const lc = local.get(rc.id);
+        await put({ ...clean(rc), front, back, published: { front: rc.front, back: rc.back || null }, dirty: false });
+        lc ? updated++ : added++;
+      } catch (e) { console.warn('could not fetch', rc.venue, e); }
+      onProgress?.(++i, todo.length);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, todo.length) }, worker));
   for (const id of remote.deleted || []) {
     const lc = local.get(id);
     if (lc && !lc.dirty) { await remove(id); removed++; }
