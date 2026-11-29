@@ -144,8 +144,8 @@ function geometries(kind) {
   const face = new THREE.ShapeGeometry(shape, 72);
   const uv = face.attributes.uv, pos = face.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / size + 0.5, pos.getY(i) / size + 0.5);
-  const top = face.clone(); top.rotateX(-Math.PI / 2); top.translate(0, T / 2 + 0.004, 0);
-  const bot = face.clone(); bot.rotateX(Math.PI / 2); bot.rotateY(Math.PI); bot.translate(0, -T / 2 - 0.004, 0);
+  const top = face.clone(); top.rotateX(-Math.PI / 2); top.translate(0, T / 2 + 0.012, 0);
+  const bot = face.clone(); bot.rotateX(Math.PI / 2); bot.rotateY(Math.PI); bot.translate(0, -T / 2 - 0.012, 0);
   return (GEO[kind] = { body, top, bot, size, square, r: square ? SQUARE_S * 0.56 : ROUND_R + 0.05, rb: square ? Math.hypot(SQUARE_S / 2 - SQUARE_CR, SQUARE_S / 2 - SQUARE_CR) + SQUARE_CR + 0.05 : ROUND_R + 0.05 });
 }
 
@@ -157,6 +157,18 @@ function reach(b, nx, nz) {
   const h = SQUARE_S / 2 + 0.05;
   return (h - SQUARE_CR) * (Math.abs(nx * c - nz * s) + Math.abs(nx * s + nz * c)) + SQUARE_CR;
 }
+
+// Which coasters take part in collisions: everything resting or sliding on the
+// table, plus a coaster in the last few centimetres of dropping in.
+function solid(b) { return (b.mode === 'table' && b.y < 4) || (b.mode === 'drop' && !(b.dropDelay > 0) && b.y < 8); }
+
+// A tilted disc dips by radius*sin(tilt). Keep its lowest edge above the wood.
+function floorFor(b, tilt) {
+  const t = Math.min(Math.abs(tilt), Math.PI);
+  return b.rb * Math.abs(Math.sin(t)) + (T / 2) * Math.abs(Math.cos(t)) + 0.012;
+}
+const UP = new THREE.Vector3(0, 1, 0), _up = new THREE.Vector3();
+function tiltOf(q) { _up.set(0, 1, 0).applyQuaternion(q); return Math.acos(clamp(_up.y, -1, 1)); }
 
 /* ---------------- the table ---------------- */
 export class Table {
@@ -194,7 +206,7 @@ export class Table {
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environmentIntensity = 0.16;
 
-    const cam = this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 900);
+    const cam = this.camera = new THREE.PerspectiveCamera(FOV, 1, 3, 900);
     scene.add(cam);
 
     // the table
@@ -222,7 +234,7 @@ export class Table {
     spot.castShadow = true;
     spot.shadow.mapSize.set(2048, 2048);
     spot.shadow.camera.near = 60; spot.shadow.camera.far = 200;
-    spot.shadow.bias = -0.0004; spot.shadow.normalBias = 0.03;
+    spot.shadow.bias = -0.0004; spot.shadow.normalBias = 0.06;
     scene.add(spot); scene.add(spot.target);
     const hemi = new THREE.HemisphereLight(0xffe2bd, 0x1a0e06, 0.22); scene.add(hemi);
     const rim = new THREE.DirectionalLight(0x9fb7ff, 0.18); rim.position.set(60, 40, -80); scene.add(rim);
@@ -290,9 +302,26 @@ export class Table {
     const before = { ...this.arena };
     this.computeArena();
     this.rescale(before);
+    if (this.bodies.length) this.separate(30);
     this.camDistGoal = this.fitDistance();
     if (!this._sized) { this.camDist = this.camDistGoal * 1.35; this._sized = true; }
     this.wake();
+  }
+
+  // Push apart any coasters that start out overlapping (old layouts, rotation).
+  separate(iters = 80) {
+    const list = this.bodies;
+    for (let it = 0; it < iters; it++) {
+      let any = false;
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const A = list[i], B = list[j];
+        const dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz) || 0.01;
+        const nx = dx / d, nz = dz / d, o = reach(A, nx, nz) + reach(B, nx, nz) + 0.2 - d;
+        if (o > 0) { any = true; A.x -= nx * o / 2; A.z -= nz * o / 2; B.x += nx * o / 2; B.z += nz * o / 2; }
+      }
+      this.clampAll();
+      if (!any) break;
+    }
   }
 
   rescale(from) {
@@ -315,8 +344,8 @@ export class Table {
   makeBody(data) {
     const g = geometries(data.shape === 'square' ? 'square' : 'round');
     const group = new THREE.Group();
-    const frontMat = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 0.62, bumpMap: this.fiber, bumpScale: 0.9 });
-    const backMat = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 0.66, bumpMap: this.fiber, bumpScale: 0.9 });
+    const frontMat = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 0.62, bumpMap: this.fiber, bumpScale: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const backMat = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 0.66, bumpMap: this.fiber, bumpScale: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     const body = new THREE.Mesh(g.body, this.edgeMat); body.castShadow = true; body.receiveShadow = true;
     const top = new THREE.Mesh(g.top, frontMat); top.receiveShadow = true;
     const bot = new THREE.Mesh(g.bot, backMat);
@@ -368,6 +397,7 @@ export class Table {
     if (layout.arena) this.rescale(layout.arena);
     this.placeScattered(missing, true);
     this.clampAll();
+    this.separate();
     if (intro) {
       const order = [...this.bodies].sort(() => Math.random() - 0.5);
       order.forEach((b, i) => this.dropIn(b, 260 + i * 85, 34 + Math.random() * 20));
@@ -378,7 +408,7 @@ export class Table {
   placeScattered(list, instant) {
     const { w, d } = this.arena;
     for (const b of list) {
-      let best = null, bestScore = -1;
+      let best = null, bestScore = -Infinity;
       for (let t = 0; t < 40; t++) {
         const x = rand(-w + b.r, w - b.r), z = rand(-d + b.r, d - b.r);
         let min = 1e9;
@@ -405,13 +435,33 @@ export class Table {
     this.bodies.push(b); this.byId.set(data.id, b);
     const before = { ...this.arena };
     this.computeArena(); this.rescale(before);
-    // land in the middle of what's currently in view
-    b.x = clamp(this.camTarget.x + rand(-3, 3), -this.arena.w + b.r, this.arena.w - b.r);
-    b.z = clamp(this.camTarget.z + rand(-3, 3), -this.arena.d + b.r, this.arena.d - b.r);
+    // land on a clear patch of table as close as possible to the middle of the view
+    const spot = this.freeSpot(b, this.camTarget.x, this.camTarget.z);
+    b.x = spot[0]; b.z = spot[1];
     b.a = rand(-0.5, 0.5);
     if (drop) this.dropIn(b, 350, 46);
     this.camDistGoal = this.fitDistance();
     return b;
+  }
+
+  freeSpot(b, cx, cz) {
+    const { w, d } = this.arena, gap = 0.6;
+    let best = null, bestRoom = -Infinity;
+    const clear = (x, z) => {
+      if (!(x > -w + b.rb && x < w - b.rb && z > -d + b.rb && z < d - b.rb)) return false;
+      let room = Infinity;
+      for (const o of this.bodies) if (o !== b) room = Math.min(room, Math.hypot(o.x - x, o.z - z) - o.rb - b.rb);
+      if (room > bestRoom) { bestRoom = room; best = [x, z]; }
+      return room >= gap;
+    };
+    for (let r = 0; r < Math.max(w, d) * 2; r += 1.5) {
+      const steps = Math.max(1, Math.round(r * 1.2)), off = Math.random() * Math.PI * 2;
+      for (let i = 0; i < steps; i++) {
+        const th = off + i / steps * Math.PI * 2, x = cx + Math.cos(th) * r, z = cz + Math.sin(th) * r;
+        if (clear(x, z)) return [x, z];
+      }
+    }
+    return best || [clamp(cx, -w + b.r, w - b.r), clamp(cz, -d + b.r, d - b.r)];
   }
 
   updateCoaster(data) {
@@ -477,7 +527,13 @@ export class Table {
         b.goal = { x: Math.cos(th) * r * (w / Math.min(w, d)) * 0.9, z: Math.sin(th) * r, a: th + Math.PI / 2, delay: i * 0.04 };
       });
     }
-    list.forEach((b, i) => { if (b.goal) b.goal.h = 1.6 + (i % 8) * 0.75; });
+    // untangle the target spots first so nothing lands on anything
+    const saved = list.map(b => [b.x, b.z, b.a]);
+    list.forEach(b => { if (b.goal) { b.x = b.goal.x; b.z = b.goal.z; b.a = b.goal.a; } });
+    this.separate(150);
+    list.forEach((b, i) => { if (b.goal) { b.goal.x = b.x; b.goal.z = b.z; } [b.x, b.z, b.a] = saved[i]; });
+    // every coaster gets its own flight lane; all lift together, slide, then set down together
+    list.forEach((b, i) => { if (b.goal) { b.goal.h = 1.3 + i * 0.4; b.goal.delay = 0; } });
     for (const b of list) if (b.goal) { b.goal.t = 0; b.mode = 'goal'; b.goal.from = { x: b.x, z: b.z, a: b.a }; let da = b.goal.a - b.a; da = Math.atan2(Math.sin(da), Math.cos(da)); b.goal.a = b.a + da; }
     this.camTarget.set(0, 0, 0);
     this.camDistGoal = this.fitDistance();
@@ -789,10 +845,11 @@ export class Table {
       if (b.mode === 'goal') {
         const g = b.goal;
         if (g.delay > 0) { g.delay -= dt; moving = true; continue; }
-        g.t = Math.min(1, g.t + dt / 0.9);
-        const e = g.t < 0.5 ? 4 * g.t ** 3 : 1 - Math.pow(-2 * g.t + 2, 3) / 2;
+        g.t = Math.min(1, g.t + dt / 1.1);
+        const ss = (a, c, x) => { const k = clamp((x - a) / (c - a), 0, 1); return k * k * (3 - 2 * k); };
+        const p = clamp((g.t - 0.18) / 0.64, 0, 1), e = p < 0.5 ? 4 * p ** 3 : 1 - Math.pow(-2 * p + 2, 3) / 2;
         b.x = g.from.x + (g.x - g.from.x) * e; b.z = g.from.z + (g.z - g.from.z) * e; b.a = g.from.a + (g.a - g.from.a) * e;
-        b.y = REST_Y + Math.sin(g.t * Math.PI) * (g.h || 1.8);
+        b.y = REST_Y + (g.h || 1.8) * Math.min(ss(0, 0.18, g.t), 1 - ss(0.82, 1, g.t));
         if (g.t >= 1) { b.mode = 'table'; b.goal = null; b.vx = b.vz = b.w = 0; b.y = REST_Y; this.hooks.sound?.('land', 0.25); }
         moving = true;
         continue;
@@ -839,26 +896,29 @@ export class Table {
       }
       const tgx = b.drag ? clamp(b.vz * 0.004, -0.3, 0.3) : 0;
       const tgz = b.drag ? clamp(-b.vx * 0.004, -0.3, 0.3) : 0;
-      b.tiltX = damp(b.tiltX, tgx, 10, dt); b.tiltZ = damp(b.tiltZ, tgz, 10, dt);
+      const tr = b.drag ? 10 : 22;
+      b.tiltX = damp(b.tiltX, tgx, tr, dt); b.tiltZ = damp(b.tiltZ, tgz, tr, dt);
+      const fl = floorFor(b, Math.hypot(b.tiltX, b.tiltZ));
+      if (b.y < fl) { b.y = fl; if (b.vy < 0 && fl > REST_Y + 0.02) b.vy = 0; }
 
       if (Math.hypot(b.vx, b.vz) > 0.05 || Math.abs(b.w) > 0.01 || Math.abs(b.y - goalY) > 0.01 || Math.abs(b.vy) > 0.05) moving = true;
     }
 
     // collisions (only bodies near the table surface). A few relaxation passes
     // so a crowded pile settles without coasters sinking into each other.
-    for (let pass = 0; pass < 3; pass++) {
+    for (let pass = 0; pass < 8; pass++) {
       for (let i = 0; i < bodies.length; i++) {
-        const A = bodies[i]; if (A.mode !== 'table' || A.y > 4) continue;
+        const A = bodies[i]; if (!solid(A)) continue;
         for (let j = i + 1; j < bodies.length; j++) {
-          const B = bodies[j]; if (B.mode !== 'table' || B.y > 4) continue;
+          const B = bodies[j]; if (!solid(B)) continue;
           const dx = B.x - A.x, dz = B.z - A.z, rb = A.rb + B.rb;
           const d2 = dx * dx + dz * dz;
           if (d2 >= rb * rb) continue;
           const dist = Math.sqrt(d2) || 0.001, nx = d2 ? dx / dist : 1, nz = d2 ? dz / dist : 0;
           const overlap = reach(A, nx, nz) + reach(B, nx, nz) - dist;
           if (overlap <= 0) continue;
-          const mA = A.drag ? 8 : 1, mB = B.drag ? 8 : 1, imA = 1 / mA, imB = 1 / mB, sum = imA + imB;
-          const k = pass === 2 ? 1 : 0.8;
+          const mA = A.drag || A.mode === 'drop' ? 8 : 1, mB = B.drag || B.mode === 'drop' ? 8 : 1, imA = 1 / mA, imB = 1 / mB, sum = imA + imB;
+          const k = pass === 7 ? 1 : 0.85;
           A.x -= nx * overlap * k * imA / sum; A.z -= nz * overlap * k * imA / sum;
           B.x += nx * overlap * k * imB / sum; B.z += nz * overlap * k * imB / sum;
           moving = true;
@@ -905,6 +965,7 @@ export class Table {
         b.heldVel.addScaledVector(goal.sub(b.heldPos), k * dt).multiplyScalar(Math.max(0, 1 - c * dt / 1));
         b.heldPos.addScaledVector(b.heldVel, dt);
         b.heldQuat.slerp(q, 1 - Math.exp(-9 * dt));
+        b.heldPos.y = Math.max(b.heldPos.y, floorFor(b, tiltOf(b.heldQuat)));
         b.group.position.copy(b.heldPos); b.group.quaternion.copy(b.heldQuat);
         moving = true;
       } else if (b.mode === 'return') {
@@ -914,9 +975,10 @@ export class Table {
         const e = 1 - Math.pow(1 - b.retT, 3);
         const arc = Math.sin(b.retT * Math.PI) * 6;
         b.heldPos.lerp(goal, Math.min(1, e * 0.35 + dt * 6)); b.heldPos.y = Math.max(b.heldPos.y, goal.y + arc * (1 - b.retT));
-        b.heldQuat.slerp(qGoal, 1 - Math.exp(-8 * dt));
+        b.heldQuat.slerp(qGoal, 1 - Math.exp(-10 * dt));
+        b.heldPos.y = Math.max(b.heldPos.y, floorFor(b, tiltOf(b.heldQuat)) + (1 - b.retT) * 1.5);
         b.group.position.copy(b.heldPos); b.group.quaternion.copy(b.heldQuat);
-        if (b.retT >= 1 && b.heldPos.distanceTo(goal) < 0.2) {
+        if (b.retT >= 1 && b.heldPos.distanceTo(goal) < 0.2 && tiltOf(b.heldQuat) < 0.03) {
           b.mode = 'table'; b.y = REST_Y; b.vy = -12; b.landing = true; b.vx = b.vz = b.w = 0;
           this.hooks.sound?.('land', 0.35);
         }
@@ -952,6 +1014,7 @@ export class Table {
       } else e.set(b.tiltX, 0, b.tiltZ);
       qTilt.setFromEuler(e);
       b.group.quaternion.copy(qTilt).multiply(qYaw);
+      b.group.position.y = Math.max(b.y, floorFor(b, tiltOf(b.group.quaternion)));
     }
   }
 
