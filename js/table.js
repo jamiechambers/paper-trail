@@ -146,7 +146,16 @@ function geometries(kind) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / size + 0.5, pos.getY(i) / size + 0.5);
   const top = face.clone(); top.rotateX(-Math.PI / 2); top.translate(0, T / 2 + 0.004, 0);
   const bot = face.clone(); bot.rotateX(Math.PI / 2); bot.rotateY(Math.PI); bot.translate(0, -T / 2 - 0.004, 0);
-  return (GEO[kind] = { body, top, bot, size, r: square ? SQUARE_S * 0.56 : ROUND_R + 0.05 });
+  return (GEO[kind] = { body, top, bot, size, square, r: square ? SQUARE_S * 0.56 : ROUND_R + 0.05, rb: square ? Math.hypot(SQUARE_S / 2 - SQUARE_CR, SQUARE_S / 2 - SQUARE_CR) + SQUARE_CR + 0.05 : ROUND_R + 0.05 });
+}
+
+// How far a coaster reaches from its centre in world direction (nx, nz).
+// Round: its radius. Square: depends on rotation, up to the rounded corner.
+function reach(b, nx, nz) {
+  if (!b.square) return b.r;
+  const c = Math.cos(b.a), s = Math.sin(b.a);
+  const h = SQUARE_S / 2 + 0.05;
+  return (h - SQUARE_CR) * (Math.abs(nx * c - nz * s) + Math.abs(nx * s + nz * c)) + SQUARE_CR;
 }
 
 /* ---------------- the table ---------------- */
@@ -313,7 +322,7 @@ export class Table {
     const bot = new THREE.Mesh(g.bot, backMat);
     group.add(body, top, bot);
     const b = {
-      id: data.id, data, group, frontMat, backMat, r: g.r, I: 0.5 * g.r * g.r,
+      id: data.id, data, group, frontMat, backMat, r: g.r, rb: g.rb, square: g.square, I: 0.5 * g.r * g.r,
       x: 0, z: 0, a: 0, vx: 0, vz: 0, w: 0, y: REST_Y, vy: 0,
       tiltX: 0, tiltZ: 0, drag: null, hover: false, mode: 'table',
       heldPos: new THREE.Vector3(), heldQuat: new THREE.Quaternion(), heldVel: new THREE.Vector3(),
@@ -468,6 +477,7 @@ export class Table {
         b.goal = { x: Math.cos(th) * r * (w / Math.min(w, d)) * 0.9, z: Math.sin(th) * r, a: th + Math.PI / 2, delay: i * 0.04 };
       });
     }
+    list.forEach((b, i) => { if (b.goal) b.goal.h = 1.6 + (i % 8) * 0.75; });
     for (const b of list) if (b.goal) { b.goal.t = 0; b.mode = 'goal'; b.goal.from = { x: b.x, z: b.z, a: b.a }; let da = b.goal.a - b.a; da = Math.atan2(Math.sin(da), Math.cos(da)); b.goal.a = b.a + da; }
     this.camTarget.set(0, 0, 0);
     this.camDistGoal = this.fitDistance();
@@ -782,7 +792,7 @@ export class Table {
         g.t = Math.min(1, g.t + dt / 0.9);
         const e = g.t < 0.5 ? 4 * g.t ** 3 : 1 - Math.pow(-2 * g.t + 2, 3) / 2;
         b.x = g.from.x + (g.x - g.from.x) * e; b.z = g.from.z + (g.z - g.from.z) * e; b.a = g.from.a + (g.a - g.from.a) * e;
-        b.y = REST_Y + Math.sin(g.t * Math.PI) * 1.8;
+        b.y = REST_Y + Math.sin(g.t * Math.PI) * (g.h || 1.8);
         if (g.t >= 1) { b.mode = 'table'; b.goal = null; b.vx = b.vz = b.w = 0; b.y = REST_Y; this.hooks.sound?.('land', 0.25); }
         moving = true;
         continue;
@@ -834,30 +844,37 @@ export class Table {
       if (Math.hypot(b.vx, b.vz) > 0.05 || Math.abs(b.w) > 0.01 || Math.abs(b.y - goalY) > 0.01 || Math.abs(b.vy) > 0.05) moving = true;
     }
 
-    // collisions (only bodies near the table surface)
-    for (let i = 0; i < bodies.length; i++) {
-      const A = bodies[i]; if (A.mode !== 'table' || A.y > 4) continue;
-      for (let j = i + 1; j < bodies.length; j++) {
-        const B = bodies[j]; if (B.mode !== 'table' || B.y > 4) continue;
-        const dx = B.x - A.x, dz = B.z - A.z, rr = A.r + B.r;
-        const d2 = dx * dx + dz * dz;
-        if (d2 >= rr * rr || d2 === 0) continue;
-        const dist = Math.sqrt(d2), nx = dx / dist, nz = dz / dist, overlap = rr - dist;
-        const mA = A.drag ? 8 : 1, mB = B.drag ? 8 : 1, imA = 1 / mA, imB = 1 / mB, sum = imA + imB;
-        A.x -= nx * overlap * imA / sum; A.z -= nz * overlap * imA / sum;
-        B.x += nx * overlap * imB / sum; B.z += nz * overlap * imB / sum;
-        const rvx = B.vx - A.vx, rvz = B.vz - A.vz;
-        const vn = rvx * nx + rvz * nz;
-        if (vn < 0) {
-          const jn = -(1 + 0.45) * vn / sum;
-          A.vx -= jn * nx * imA; A.vz -= jn * nz * imA;
-          B.vx += jn * nx * imB; B.vz += jn * nz * imB;
-          // glancing blows set them spinning
-          const tx = -nz, tz = nx, vt = rvx * tx + rvz * tz;
-          A.w += vt * 0.012 * imA; B.w -= vt * 0.012 * imB;
-          if (jn > 18) this.hooks.sound?.('clack', clamp(jn / 160, 0.08, 0.9));
+    // collisions (only bodies near the table surface). A few relaxation passes
+    // so a crowded pile settles without coasters sinking into each other.
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < bodies.length; i++) {
+        const A = bodies[i]; if (A.mode !== 'table' || A.y > 4) continue;
+        for (let j = i + 1; j < bodies.length; j++) {
+          const B = bodies[j]; if (B.mode !== 'table' || B.y > 4) continue;
+          const dx = B.x - A.x, dz = B.z - A.z, rb = A.rb + B.rb;
+          const d2 = dx * dx + dz * dz;
+          if (d2 >= rb * rb) continue;
+          const dist = Math.sqrt(d2) || 0.001, nx = d2 ? dx / dist : 1, nz = d2 ? dz / dist : 0;
+          const overlap = reach(A, nx, nz) + reach(B, nx, nz) - dist;
+          if (overlap <= 0) continue;
+          const mA = A.drag ? 8 : 1, mB = B.drag ? 8 : 1, imA = 1 / mA, imB = 1 / mB, sum = imA + imB;
+          const k = pass === 2 ? 1 : 0.8;
+          A.x -= nx * overlap * k * imA / sum; A.z -= nz * overlap * k * imA / sum;
+          B.x += nx * overlap * k * imB / sum; B.z += nz * overlap * k * imB / sum;
+          moving = true;
+          if (pass) continue;
+          const rvx = B.vx - A.vx, rvz = B.vz - A.vz;
+          const vn = rvx * nx + rvz * nz;
+          if (vn < 0) {
+            const jn = -(1 + 0.45) * vn / sum;
+            A.vx -= jn * nx * imA; A.vz -= jn * nz * imA;
+            B.vx += jn * nx * imB; B.vz += jn * nz * imB;
+            // glancing blows set them spinning
+            const tx = -nz, tz = nx, vt = rvx * tx + rvz * tz;
+            A.w += vt * 0.012 * imA; B.w -= vt * 0.012 * imB;
+            if (jn > 18) this.hooks.sound?.('clack', clamp(jn / 160, 0.08, 0.9));
+          }
         }
-        moving = true;
       }
     }
     this.hooks.slide?.(slideEnergy);

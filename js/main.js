@@ -91,7 +91,7 @@ function closeViews() {
 }
 function openMap(focusId) {
   openView('map-view');
-  if (!mapView.open(items, focusId)) toast('The map needs a connection to load.');
+  mapView.open(items, focusId).then(ok => { if (!ok) toast('The map needs a connection to load.'); });
 }
 function openJournal() {
   renderJournal(items, id => { closeViews(); setTimeout(() => pick(id), 250); });

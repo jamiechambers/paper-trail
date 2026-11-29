@@ -1,7 +1,5 @@
 // Map ("The atlas") and journal ("A little paper trail") views.
 const $ = id => document.getElementById(id);
-const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function dateLabel(v, opts = { day: 'numeric', month: 'long', year: 'numeric' }) {
@@ -23,73 +21,91 @@ export function cityOf(c) {
   return parts[0] || '';
 }
 
-/* ---------- map ---------- */
-export class MapView {
-  constructor({ onPick }) { this.onPick = onPick; this.items = []; }
+/* ---------- map (MapLibre vector tiles from OpenFreeMap: crisp, readable, free) ---------- */
+const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+let libPromise;
+export function loadMapLib() {
+  if (window.maplibregl) return Promise.resolve(window.maplibregl);
+  return libPromise ||= new Promise((res, rej) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';
+    document.head.append(css);
+    const s = document.createElement('script'); s.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+    s.onload = () => res(window.maplibregl); s.onerror = () => { libPromise = null; rej(Error('map unavailable')); };
+    document.head.append(s);
+  });
+}
+const lngLat = c => [c.coords.lon, c.coords.lat];
 
-  ensure() {
-    if (this.map || !window.L) return !!this.map;
-    const L = window.L;
-    this.map = L.map('world-map', { zoomControl: false, worldCopyJump: true, minZoom: 2, zoomSnap: 0.5 });
-    L.tileLayer(TILES, { attribution: ATTR, maxZoom: 19 }).addTo(this.map);
-    this.layer = L.layerGroup().addTo(this.map);
-    this.map.on('zoomend', () => this.render());
+export class MapView {
+  constructor({ onPick }) { this.onPick = onPick; this.items = []; this.markers = []; }
+
+  async ensure() {
+    if (this.map) return true;
+    const ml = await loadMapLib();
+    this.map = new ml.Map({ container: 'world-map', style: STYLE, center: [151.21, -33.87], zoom: 10, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, maxPitch: 0 });
+    this.map.touchZoomRotate.disableRotation();
+    this.map.on('moveend', () => this.render());
     this.map.on('click', () => this.hideCard());
     $('map-fit').onclick = () => this.fit(true);
+    await new Promise(r => this.map.loaded() ? r() : this.map.once('load', r));
     return true;
   }
 
-  open(items, focusId) {
+  async open(items, focusId) {
     this.items = items.filter(c => c.coords);
-    if (!this.ensure()) return false;
-    setTimeout(() => {
-      this.map.invalidateSize();
-      const f = focusId && this.items.find(c => c.id === focusId);
-      if (f) { this.map.setView([f.coords.lat, f.coords.lon], 16, { animate: false }); this.render(); this.showCard([f], 0); }
-      else { this.fit(false); this.hideCard(); }
-    }, 30);
     const cities = new Set(items.map(cityOf).filter(Boolean));
     $('map-title').textContent = this.items.length ? `${this.items.length} pins · ${cities.size} ${cities.size === 1 ? 'city' : 'cities'}` : 'The atlas';
+    try { await this.ensure(); } catch { return false; }
+    this.map.resize();
+    const f = focusId && this.items.find(c => c.id === focusId);
+    if (f) { this.map.jumpTo({ center: lngLat(f), zoom: 16 }); this.showCard([f], 0); }
+    else { this.fit(false); this.hideCard(); }
+    this.render();
     return true;
   }
 
   fit(animate) {
-    if (!this.items.length) { this.map.setView([-33.87, 151.21], 11); return; }
-    const b = window.L.latLngBounds(this.items.map(c => [c.coords.lat, c.coords.lon]));
-    this.map.fitBounds(b.pad(0.25), { animate, maxZoom: 15, paddingTopLeft: [20, 90], paddingBottomRight: [20, 160] });
-    this.render();
+    if (!this.items.length) { this.map.jumpTo({ center: [151.21, -33.87], zoom: 11 }); return; }
+    const ml = window.maplibregl, b = new ml.LngLatBounds();
+    for (const c of this.items) b.extend(lngLat(c));
+    const small = innerWidth < 600;
+    this.map.fitBounds(b, { padding: { top: 140, bottom: small ? 210 : 140, left: 60, right: 60 }, maxZoom: 15, duration: animate ? 900 : 0 });
   }
 
   render() {
-    const L = window.L, map = this.map; if (!map) return;
-    this.layer.clearLayers();
-    // simple screen-space clustering
-    const R = 46, groups = [];
+    const map = this.map, ml = window.maplibregl; if (!map) return;
+    for (const m of this.markers) m.remove();
+    this.markers = [];
+    // screen-space clustering: coasters closer than ~46px stack into a pile
+    const R = 58, groups = [];
     for (const c of this.items) {
-      const p = map.latLngToLayerPoint([c.coords.lat, c.coords.lon]);
+      const p = map.project(lngLat(c));
       const g = groups.find(g => Math.hypot(g.p.x - p.x, g.p.y - p.y) < R);
-      if (g) { g.items.push(c); g.p.x = (g.p.x * (g.items.length - 1) + p.x) / g.items.length; g.p.y = (g.p.y * (g.items.length - 1) + p.y) / g.items.length; }
+      if (g) { g.items.push(c); const n = g.items.length; g.p.x = (g.p.x * (n - 1) + p.x) / n; g.p.y = (g.p.y * (n - 1) + p.y) / n; }
       else groups.push({ p: { x: p.x, y: p.y }, items: [c] });
     }
     for (const g of groups) {
-      const ll = map.layerPointToLatLng(g.p);
       const items = g.items.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      let html, size;
+      const el = document.createElement('div');
       if (items.length === 1) {
         const c = items[0];
-        html = `<div class="pin ${c.shape === 'square' ? 'square' : ''} ${this.active === c.id ? 'active' : ''}"><img src="${c.frontUrl}" alt=""></div>`; size = [52, 52];
+        el.className = `pin ${c.shape === 'square' ? 'square' : ''} ${this.active === c.id ? 'active' : ''}`;
+        el.innerHTML = `<img src="${c.frontUrl}" alt="">`;
       } else {
-        html = `<div class="cluster">${items.slice(0, 3).reverse().map(c => `<img src="${c.frontUrl}" alt="">`).join('')}<b>${items.length}</b></div>`; size = [64, 64];
+        el.className = 'cluster';
+        el.innerHTML = `${items.slice(0, 3).reverse().map(c => `<img src="${c.frontUrl}" alt="">`).join('')}<b>${items.length}</b>`;
       }
-      const m = L.marker(ll, { icon: L.divIcon({ html, className: '', iconSize: size, iconAnchor: [size[0] / 2, size[1] / 2] }), riseOnHover: true });
-      m.on('click', e => {
-        L.DomEvent.stopPropagation(e);
-        const sameSpot = items.every(c => Math.abs(c.coords.lat - items[0].coords.lat) < 0.0004 && Math.abs(c.coords.lon - items[0].coords.lon) < 0.0004);
+      el.title = items.map(c => c.venue).join(', ');
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        const first = items[0].coords;
+        const sameSpot = items.every(c => Math.abs(c.coords.lat - first.lat) < 0.0004 && Math.abs(c.coords.lon - first.lon) < 0.0004);
         if (items.length > 1 && map.getZoom() < 17 && !sameSpot) {
-          map.flyToBounds(L.latLngBounds(items.map(c => [c.coords.lat, c.coords.lon])).pad(0.6), { duration: 0.7, maxZoom: 18 });
+          const b = new ml.LngLatBounds(); for (const c of items) b.extend(lngLat(c));
+          map.fitBounds(b, { padding: 90, maxZoom: 18, duration: 800 });
         } else this.showCard(items, 0);
       });
-      this.layer.addLayer(m);
+      this.markers.push(new ml.Marker({ element: el }).setLngLat(map.unproject([g.p.x, g.p.y])).addTo(map));
     }
   }
 
@@ -118,17 +134,17 @@ export class MapView {
 
 /* ---------- mini map inside the inspector ---------- */
 export class MiniMap {
-  show(c) {
+  async show(c) {
     const box = $('i-map');
-    if (!c.coords || !window.L) { box.hidden = true; return; }
+    if (!c.coords) { box.hidden = true; return; }
     box.hidden = false;
-    const L = window.L;
+    let ml; try { ml = await loadMapLib(); } catch { box.hidden = true; return; }
     if (!this.map) {
-      this.map = L.map('i-map-inner', { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, tap: false });
-      L.tileLayer(TILES, { maxZoom: 19 }).addTo(this.map);
-      this.marker = L.marker([0, 0], { icon: L.divIcon({ html: '<div style="width:14px;height:14px;border-radius:50%;background:#f2a541;box-shadow:0 0 0 4px rgba(242,165,65,.25),0 0 18px #f2a541"></div>', className: '', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(this.map);
+      this.map = new ml.Map({ container: 'i-map-inner', style: STYLE, center: lngLat(c), zoom: 15.5, interactive: false, attributionControl: false });
+      const dot = document.createElement('div'); dot.className = 'mini-dot';
+      this.marker = new ml.Marker({ element: dot }).setLngLat(lngLat(c)).addTo(this.map);
     }
-    setTimeout(() => { this.map.invalidateSize(); this.map.setView([c.coords.lat, c.coords.lon], 15, { animate: false }); this.marker.setLatLng([c.coords.lat, c.coords.lon]); }, 20);
+    requestAnimationFrame(() => { this.map.resize(); this.map.jumpTo({ center: lngLat(c), zoom: 15.5 }); this.marker.setLngLat(lngLat(c)); });
   }
 }
 
