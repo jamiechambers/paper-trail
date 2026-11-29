@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Beer Atlas</title>
+<meta name="description" content="A bar top of beer coasters. One for every good night.">
+<meta name="theme-color" content="#0d0906">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..800,0..100,0..1;1,9..144,300..800,0..100,0..1&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+} }
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+</head>
+<body>
+<canvas id="stage" aria-label="A table of beer coasters"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<!-- Loading curtain -->
+<div class="curtain" id="curtain">
+  <div class="curtain-mark">
+    <div class="curtain-coaster"></div>
+    <div class="curtain-word">Beer <em>Atlas</em></div>
+    <div class="curtain-sub" id="curtain-sub">Wiping down the table…</div>
+  </div>
+</div>
+
+<!-- Heads-up display -->
+<header class="hud" id="hud">
+  <div class="brand">
+    <div class="wordmark">Beer <em>Atlas</em></div>
+    <div class="tally" id="tally"><span class="tally-num" id="tally-count">0</span> coasters <span class="dot">·</span> <span id="tally-places">0 venues</span><span class="t-cities"> <span class="dot">·</span> <span id="tally-cities">0 cities</span></span></div>
+  </div>
+  <nav class="hud-actions">
+    <button class="icon-btn" id="open-map" aria-label="Map of places" title="Map">
+      <svg viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/></svg>
+    </button>
+    <button class="icon-btn" id="open-journal" aria-label="Journal and stats" title="Journal">
+      <svg viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6M9 11h4"/></svg>
+    </button>
+    <button class="icon-btn" id="open-menu" aria-label="More" title="More">
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+    </button>
+  </nav>
+</header>
+
+<div class="hint" id="hint"><span>Drag to slide</span><i></i><span>Flick to send</span><i></i><span>Tap to pick up</span></div>
+
+<button class="add-fab" id="add-btn">
+  <span class="add-ring"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+  <span class="add-label">Add a coaster</span>
+</button>
+
+<div class="sync-pill" id="sync-pill" hidden></div>
+
+<!-- Picked-up coaster -->
+<section class="inspect" id="inspect" aria-hidden="true">
+  <button class="inspect-back" id="put-down" aria-label="Put it back on the table">
+    <svg viewBox="0 0 24 24"><path d="M15 6 9 12l6 6"/></svg><span>Back to the table</span>
+  </button>
+  <div class="side-tag" id="side-tag">Front</div>
+  <div class="turn-tip" id="turn-tip">Drag to turn it over</div>
+  <article class="card inspect-card" id="inspect-card">
+    <div class="grabber" aria-hidden="true"></div>
+    <div class="eyebrow"><span class="chip" id="i-kind">Pub</span><span id="i-index">1 of 16</span></div>
+    <h1 class="venue" id="i-venue">Venue</h1>
+    <p class="loc" id="i-loc"></p>
+    <div class="date-row"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><time id="i-date"></time><span class="ago" id="i-ago"></span></div>
+    <blockquote class="memory" id="i-memory"></blockquote>
+    <button class="mini-map" id="i-map" aria-label="Show on the map"><div class="mini-map-inner" id="i-map-inner"></div><span class="mini-map-label">Show on the map</span></button>
+    <div class="inspect-actions">
+      <button class="round-btn" id="i-prev" aria-label="Previous coaster"><svg viewBox="0 0 24 24"><path d="M15 6 9 12l6 6"/></svg></button>
+      <button class="pill-btn" id="i-flip"><svg viewBox="0 0 24 24"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg>Flip</button>
+      <button class="pill-btn ghost" id="i-edit"><svg viewBox="0 0 24 24"><path d="m14.5 5.5 4 4M4 20l1-5L15.5 4.5a2.1 2.1 0 0 1 3 3L8 18l-4 2Z"/></svg>Edit</button>
+      <button class="round-btn" id="i-next" aria-label="Next coaster"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
+  </article>
+</section>
+
+<!-- Map view -->
+<section class="view map-view" id="map-view" aria-hidden="true">
+  <div id="world-map"></div>
+  <div class="view-head">
+    <button class="icon-btn" data-close aria-label="Back to the table"><svg viewBox="0 0 24 24"><path d="M15 6 9 12l6 6"/></svg></button>
+    <div>
+      <div class="eyebrow-s">Places we’ve kept</div>
+      <h2 class="view-title" id="map-title">The atlas</h2>
+    </div>
+    <button class="icon-btn" id="map-fit" aria-label="Show all places" title="Show all"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div class="map-card card" id="map-card" hidden></div>
+</section>
+
+<!-- Journal view -->
+<section class="view journal-view" id="journal-view" aria-hidden="true">
+  <div class="journal-scroll" id="journal-scroll">
+    <div class="view-head sticky">
+      <button class="icon-btn" data-close aria-label="Back to the table"><svg viewBox="0 0 24 24"><path d="M15 6 9 12l6 6"/></svg></button>
+      <div>
+        <div class="eyebrow-s">A little paper trail</div>
+        <h2 class="view-title">The journal</h2>
+      </div>
+      <span></span>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="highlights" id="highlights"></div>
+    <div class="trail" id="trail"></div>
+  </div>
+</section>
+
+<!-- Menu sheet -->
+<div class="sheet-backdrop" id="menu-backdrop"></div>
+<section class="sheet card" id="menu" aria-hidden="true">
+  <div class="grabber" aria-hidden="true"></div>
+  <div class="menu-group">
+    <div class="menu-label">Arrange the table</div>
+    <div class="menu-row">
+      <button class="menu-tile" data-arrange="scatter"><svg viewBox="0 0 24 24"><circle cx="7" cy="8" r="3"/><circle cx="16" cy="6" r="2.5"/><circle cx="15" cy="16" r="3.5"/><circle cx="6" cy="17" r="2"/></svg>Scatter</button>
+      <button class="menu-tile" data-arrange="grid"><svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="7" r="2.6"/><circle cx="7" cy="17" r="2.6"/><circle cx="17" cy="17" r="2.6"/></svg>By date</button>
+      <button class="menu-tile" data-arrange="spiral"><svg viewBox="0 0 24 24"><path d="M12 12a2 2 0 1 1 2-2 4 4 0 1 1-4-4 6 6 0 1 1-6 6"/></svg>Spiral</button>
+    </div>
+  </div>
+  <div class="menu-group">
+    <div class="menu-label">Collection</div>
+    <button class="menu-item" id="m-export"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></svg><span>Download a backup<small>A ZIP with every photo and detail</small></span></button>
+    <button class="menu-item" id="m-import"><svg viewBox="0 0 24 24"><path d="M12 15V4m0 0 4 4m-4-4L8 8M5 20h14"/></svg><span>Import a backup<small>From this app or the old Beer Atlas</small></span></button>
+    <button class="menu-item" id="m-publish"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-9 9h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3Z"/></svg><span>Publishing &amp; sync<small id="m-publish-sub">Keep every device in step</small></span></button>
+  </div>
+  <div class="menu-group">
+    <div class="menu-label">This device</div>
+    <button class="menu-item" id="m-sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10H4Z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>Table sounds<small id="m-sound-sub">On</small></span></button>
+    <button class="menu-item" id="m-install" hidden><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M12 7v7m0 0 2.5-2.5M12 14l-2.5-2.5"/></svg><span>Install on this phone<small>Opens like an app, works offline</small></span></button>
+  </div>
+  <input type="file" id="import-file" accept=".zip,.json,application/zip,application/json" hidden>
+</section>
+
+<!-- Add / edit coaster -->
+<dialog class="add-dialog" id="add-dialog">
+  <form method="dialog" class="add-shell" id="add-form" novalidate>
+    <header class="add-head">
+      <button type="button" class="icon-btn" id="add-back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 6 9 12l6 6"/></svg></button>
+      <div class="steps" id="steps"><i></i><i></i><i></i></div>
+      <button type="button" class="icon-btn" id="add-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+
+    <!-- Step: photo (front / back) -->
+    <section class="step" data-step="photo">
+      <div class="step-eyebrow" id="photo-eyebrow">01 · The front</div>
+      <h2 class="step-title" id="photo-title">Snap the front.</h2>
+      <p class="step-sub" id="photo-sub">Lay it flat, fill the frame. You’ll line it up next.</p>
+
+      <div class="capture" id="capture">
+        <label class="capture-main">
+          <input type="file" accept="image/*" capture="environment" id="file-camera" hidden>
+          <span class="capture-ring"><svg viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6L16.5 7h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9Z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+          <span>Take a photo</span>
+        </label>
+        <label class="capture-alt">
+          <input type="file" accept="image/*" id="file-library" hidden>
+          <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 2.5-2.5L20 19"/></svg>
+          Choose from library
+        </label>
+        <button type="button" class="link-btn" id="skip-back" hidden>No back photo — skip</button>
+      </div>
+
+      <div class="cropper" id="cropper" hidden>
+        <div class="shape-toggle" role="radiogroup" aria-label="Coaster shape">
+          <button type="button" data-shape="round" class="on"><i class="sh-round"></i>Round</button>
+          <button type="button" data-shape="square"><i class="sh-square"></i>Square</button>
+        </div>
+        <div class="crop-frame"><canvas id="crop-canvas"></canvas></div>
+        <div class="crop-tools">
+          <button type="button" class="round-btn sm" id="crop-rot-left" aria-label="Rotate left 90°"><svg viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1 1.5 8.5M5 4v5h5"/></svg></button>
+          <input type="range" id="crop-angle" min="-45" max="45" step="0.5" value="0" aria-label="Straighten">
+          <button type="button" class="round-btn sm" id="crop-retake" aria-label="Choose another photo"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+        </div>
+        <p class="crop-help">Pinch or scroll to zoom · drag to line it up · slider straightens</p>
+        <button type="button" class="primary-btn" id="crop-done">Looks good</button>
+      </div>
+    </section>
+
+    <!-- Step: details -->
+    <section class="step" data-step="details">
+      <div class="step-eyebrow">03 · The story</div>
+      <h2 class="step-title">Where was this?</h2>
+      <div class="detail-preview" id="detail-preview"></div>
+
+      <label class="field">
+        <span class="field-label">Venue</span>
+        <div class="venue-wrap">
+          <input id="f-venue" autocomplete="off" placeholder="Search a pub, bar, brewery…" maxlength="100" required>
+          <button type="button" class="near-btn" id="f-nearby" title="Find places near me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>Near me</button>
+        </div>
+        <div class="results" id="f-results"></div>
+      </label>
+      <label class="field">
+        <span class="field-label">Where <small id="f-pin-state"></small></span>
+        <input id="f-location" autocomplete="off" placeholder="Suburb, city" maxlength="200">
+      </label>
+      <div class="field">
+        <span class="field-label">What kind of place</span>
+        <div class="chips" id="f-kind">
+          <button type="button" data-kind="Pub">Pub</button>
+          <button type="button" data-kind="Brewery">Brewery</button>
+          <button type="button" data-kind="Bar">Bar</button>
+          <button type="button" data-kind="Club">Club</button>
+          <button type="button" data-kind="Restaurant">Restaurant</button>
+          <button type="button" data-kind="Other">Other</button>
+        </div>
+      </div>
+      <label class="field">
+        <span class="field-label">When</span>
+        <input type="date" id="f-date">
+      </label>
+      <label class="field">
+        <span class="field-label">The memory</span>
+        <textarea id="f-memory" rows="3" maxlength="500" placeholder="Who was there, what was on, why it was a good night…"></textarea>
+      </label>
+      <p class="form-error" id="f-error"></p>
+      <button type="button" class="primary-btn big" id="f-save">Put it on the table</button>
+      <button type="button" class="danger-link" id="f-delete" hidden>Remove this coaster</button>
+    </section>
+  </form>
+</dialog>
+
+<!-- Publishing settings -->
+<dialog class="small-dialog card" id="publish-dialog">
+  <form method="dialog" class="pub-form" id="pub-form">
+    <h2 class="step-title sm">Publishing &amp; sync</h2>
+    <p class="step-sub">Your coasters live in your GitHub repo. Add a token on each device you add coasters from, and new ones publish automatically. Everyone else just sees the table.</p>
+    <label class="field"><span class="field-label">Repository</span><input id="p-repo" placeholder="username/beer-atlas" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span class="field-label">Branch</span><input id="p-branch" placeholder="main" autocomplete="off" spellcheck="false"></label>
+    <label class="field"><span class="field-label">Access token <small>fine-grained · Contents: read &amp; write · this repo only</small></span><input id="p-token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></label>
+    <p class="pub-status" id="p-status"></p>
+    <div class="pub-actions">
+      <button type="button" class="pill-btn ghost" id="p-forget">Forget on this device</button>
+      <button type="button" class="pill-btn" id="p-save">Save &amp; publish</button>
+    </div>
+    <button type="button" class="icon-btn corner" id="p-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="fallback" id="fallback" hidden>
+  <p>This browser couldn’t draw the table in 3D.</p>
+  <button class="pill-btn" id="fallback-journal">Open the journal instead</button>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

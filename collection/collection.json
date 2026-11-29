@@ -1,0 +1,261 @@
+{
+  "format": "beer-atlas-v2",
+  "coasters": [
+    {
+      "venue": "PJ O Brien's",
+      "location": "King Street Cycleway, Sydney, New South Wales, Australia",
+      "date": "2026-08-08",
+      "kind": "Pub",
+      "shape": "square",
+      "memory": "Pre Gang of Youths Sydney Opera House",
+      "coords": {
+        "lat": -33.8685466,
+        "lon": 151.2064079
+      },
+      "id": "6c72e3df-1580-402b-a272-d640fb6cb8ae",
+      "updatedAt": "2026-10-11T00:03:52.029Z",
+      "front": "photos/pj-o-brien-s-6c72e3df-front.jpg",
+      "back": "photos/pj-o-brien-s-6c72e3df-back.jpg"
+    },
+    {
+      "venue": "The Dolphin Hotel",
+      "location": "Crown Street, Sydney, New South Wales, Australia",
+      "date": "2026-09-18",
+      "kind": "Pub",
+      "shape": "round",
+      "memory": "Swans v Freo Preliminary Final 2026",
+      "coords": {
+        "lat": -33.8846889,
+        "lon": 151.2142924
+      },
+      "id": "c4f0d452-8ff9-433d-8191-3fbc6138bf73",
+      "updatedAt": "2026-10-11T00:03:52.047Z",
+      "front": "photos/the-dolphin-hotel-c4f0d452-front.jpg",
+      "back": "photos/the-dolphin-hotel-c4f0d452-back.jpg"
+    },
+    {
+      "venue": "Finn McCool's",
+      "location": "39 Cavill Avenue, Gold Coast, Queensland, Australia",
+      "date": "2026-10-03",
+      "kind": "Pub",
+      "shape": "round",
+      "memory": "Aims Gold Coast Visit",
+      "coords": {
+        "lat": -28.0016496,
+        "lon": 153.4280565
+      },
+      "id": "d6c308b7-52d2-487d-8070-cd947f787a9c",
+      "updatedAt": "2026-10-11T00:03:52.054Z",
+      "front": "photos/finn-mccool-s-d6c308b7-front.jpg",
+      "back": "photos/finn-mccool-s-d6c308b7-back.jpg"
+    },
+    {
+      "venue": "Surfers Paradise Surf Life Saving club",
+      "location": "1 Hanlan Street, Gold Coast, Queensland, Australia",
+      "date": "2026-10-05",
+      "kind": "Pub",
+      "shape": "round",
+      "memory": "Post beach swim cheeky beer",
+      "coords": {
+        "lat": -28.0030501,
+        "lon": 153.4308761
+      },
+      "id": "5c98ed2a-2bda-48b5-acbd-c25f3bee9b9c",
+      "updatedAt": "2026-10-11T00:03:52.060Z",
+      "front": "photos/surfers-paradise-surf-life-saving-club-5c98ed2a-front.jpg",
+      "back": "photos/surfers-paradise-surf-life-saving-club-5c98ed2a-back.jpg"
+    },
+    {
+      "venue": "Old Mates Place",
+      "location": "199 Clarence Street, Sydney, New South Wales, Australia",
+      "date": "2026-08-08",
+      "kind": "Other",
+      "shape": "round",
+      "memory": "Post Gang of Youths with Aims",
+      "coords": {
+        "lat": -33.8693675,
+        "lon": 151.2050857
+      },
+      "id": "d1686820-d2a8-4915-8555-5bed6d81b43e",
+      "updatedAt": "2026-10-11T00:03:52.068Z",
+      "front": "photos/old-mates-place-d1686820-front.jpg",
+      "back": "photos/old-mates-place-d1686820-back.jpg"
+    },
+    {
+      "venue": "Bondi Public Bar",
+      "location": "Curlewis Street Cycleway, Sydney, New South Wales, Australia",
+      "date": "2026-10-09",
+      "kind": "Other",
+      "shape": "round",
+      "memory": "Tour guiding with Nic",
+      "coords": {
+        "lat": -33.8896752,
+        "lon": 151.2755421
+      },
+      "id": "9c6192bb-d8e7-4ce3-a359-c171f1f69d02",
+      "updatedAt": "2026-10-11T00:03:52.075Z",
+      "front": "photos/bondi-public-bar-9c6192bb-front.jpg",
+      "back": "photos/bondi-public-bar-9c6192bb-back.jpg"
+    },
+    {
+      "venue": "The Bay Hotel & Diner",
+      "location": "McKeon Street Plaza, Sydney, New South Wales, Australia",
+      "date": "2026-08-21",
+      "kind": "Pub",
+      "shape": "round",
+      "memory": "Fishing with Anthony",
+      "coords": {
+        "lat": -33.9461275,
+        "lon": 151.2565183
+      },
+      "id": "1f915518-af35-43fc-b473-10d2d417f0d5",
+      "updatedAt": "2026-10-11T00:03:52.081Z",
+      "front": "photos/the-bay-hotel-diner-1f915518-front.jpg",
+      "back": "photos/the-bay-hotel-diner-1f915518-back.jpg"
+    },
+    {
+      "venue": "Hotel Bondi",
+      "location": "The Beach House Lane, Sydney, New South Wales, Australia",
+      "date": "2026-10-09",
+      "kind": "Pub",
+      "shape": "round",
+      "memory": "Playing tour guide with Nic",
+      "id": "c69db2b2-48e6-4fac-82e3-e59badc4401b",
+      "updatedAt": "2026-10-11T00:11:47.279Z",
+      "coords": {
+        "lat": -33.88978,
+        "lon": 151.2751159
+      },
+      "front": "photos/hotel-bondi-c69db2b2-front.jpg",
+      "back": "photos/hotel-bondi-c69db2b2-back.jpg"
+    },
+    {
+      "venue": "Palmer & Co",
+      "location": "Abercrombie Lane, Sydney, New South Wales, Australia",
+      "date": "2026-10-07",
+      "kind": "Other",
+      "shape": "square",
+      "memory": "Nic in Sydney",
+      "coords": {
+        "lat": -33.8641755,
+        "lon": 151.2084057
+      },
+      "id": "fa300a69-556e-49e2-b6d3-d5a1764c2272",
+      "updatedAt": "2026-10-11T00:03:52.095Z",
+      "front": "photos/palmer-co-fa300a69-front.jpg",
+      "back": "photos/palmer-co-fa300a69-back.jpg"
+    },
+    {
+      "venue": "The Bob Hawke Beer & Leisure Centre",
+      "location": "Sydney Street, Sydney, New South Wales, Australia",
+      "date": "2026-07-12",
+      "kind": "Brewery",
+      "shape": "square",
+      "memory": "Mitch in Sydney x King St Crawl",
+      "coords": {
+        "lat": -33.9118876,
+        "lon": 151.1639833
+      },
+      "id": "61b1125e-f396-4219-8861-42a16e71faa4",
+      "updatedAt": "2026-10-11T00:03:52.102Z",
+      "front": "photos/the-bob-hawke-beer-leisure-centre-61b1125e-front.jpg",
+      "back": "photos/the-bob-hawke-beer-leisure-centre-61b1125e-back.jpg"
+    },
+    {
+      "venue": "Keg & Brew",
+      "location": "Foveaux Street, Sydney, New South Wales, Australia",
+      "date": "2026-07-09",
+      "kind": "Brewery",
+      "shape": "square",
+      "memory": "Sydney v Freo with Mitch",
+      "coords": {
+        "lat": -33.8839405,
+        "lon": 151.2098551
+      },
+      "id": "065bacae-2ba0-4a83-bcba-80bb4f031251",
+      "updatedAt": "2026-10-11T00:03:52.110Z",
+      "front": "photos/keg-brew-065bacae-front.jpg",
+      "back": "photos/keg-brew-065bacae-back.jpg"
+    },
+    {
+      "venue": "The Vic On The Park",
+      "location": "Addison Road, Sydney, New South Wales, Australia",
+      "date": "2026-10-10",
+      "kind": "Pub",
+      "shape": "square",
+      "memory": "Inner West Ale Trail w/ Nic",
+      "coords": {
+        "lat": -33.9041719,
+        "lon": 151.1682004
+      },
+      "id": "5f4bae0b-1bad-4650-bfc8-51de6731477b",
+      "updatedAt": "2026-10-11T00:03:52.116Z",
+      "front": "photos/the-vic-on-the-park-5f4bae0b-front.jpg",
+      "back": "photos/the-vic-on-the-park-5f4bae0b-back.jpg"
+    },
+    {
+      "venue": "Bank Hotel",
+      "location": "King Street, Sydney, New South Wales, Australia",
+      "date": "2026-10-10",
+      "kind": "Pub",
+      "shape": "round",
+      "memory": "Inner West Ale Trail w/ Nic Final Stop",
+      "id": "e80e9de2-f9d7-4d06-a689-dde71dc94e2a",
+      "updatedAt": "2026-10-11T00:10:36.435Z",
+      "coords": {
+        "lat": -33.8974674,
+        "lon": 151.179184
+      },
+      "front": "photos/bank-hotel-e80e9de2-front.jpg",
+      "back": "photos/bank-hotel-e80e9de2-back.jpg"
+    },
+    {
+      "venue": "Philter Brewing",
+      "location": "92 Sydenham Road, Sydney, New South Wales, Australia",
+      "date": "2026-10-10",
+      "kind": "Brewery",
+      "shape": "round",
+      "memory": "Inner West Ale Trail w/ Nic, Ethan and Sofia",
+      "id": "3c6981ff-a463-4606-9a50-f2060793c5e6",
+      "updatedAt": "2026-10-11T00:07:26.617Z",
+      "coords": {
+        "lat": -33.9102586,
+        "lon": 151.1626281
+      },
+      "front": "photos/philter-brewing-3c6981ff-front.jpg",
+      "back": "photos/philter-brewing-3c6981ff-back.jpg"
+    },
+    {
+      "venue": "Doom Juice Cellar Door",
+      "location": "Sydney, New South Wales, Australia",
+      "date": "2026-10-10",
+      "kind": "Brewery",
+      "shape": "square",
+      "memory": "Inner West Ale Trail w/ Nic\nWine is my weakness",
+      "id": "06d621af-af67-4271-8d37-3b328a954649",
+      "updatedAt": "2026-10-11T00:06:44.566Z",
+      "coords": {
+        "lat": -33.9081203,
+        "lon": 151.1651824
+      },
+      "front": "photos/doom-juice-cellar-door-06d621af-front.jpg",
+      "back": "photos/doom-juice-cellar-door-06d621af-back.jpg"
+    },
+    {
+      "venue": "Madison Hotel",
+      "location": "Randle Street, Sydney, New South Wales, Australia",
+      "date": "2026-10-15",
+      "kind": "Pub",
+      "shape": "round",
+      "memory": "Post Club Awards Dinner 2026",
+      "id": "1004bb05-d86b-4e0d-ac6c-cb5e63a6e452",
+      "updatedAt": "2026-10-16T09:30:41.306Z",
+      "coords": {
+        "lat": -33.8856665,
+        "lon": 151.2073196
+      },
+      "front": "photos/madison-hotel-1004bb05-front.jpg",
+      "back": "photos/madison-hotel-1004bb05-back.jpg"
+    }
+  ]
+}
