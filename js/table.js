@@ -138,14 +138,15 @@ function geometries(kind) {
   const square = kind === 'square';
   const shape = square ? squareShape(SQUARE_S, SQUARE_CR) : roundShape(ROUND_R);
   const size = square ? SQUARE_S : ROUND_R * 2;
-  const bevel = 0.06, depth = T - bevel * 2;
-  const body = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.6, bevelSegments: 3, curveSegments: 72 });
+  // straight edge: the photo covers the full top, so no thin rim shimmers from afar
+  const depth = T;
+  const body = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 72 });
   body.rotateX(-Math.PI / 2); body.translate(0, -depth / 2, 0);
   const face = new THREE.ShapeGeometry(shape, 72);
   const uv = face.attributes.uv, pos = face.attributes.position;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / size + 0.5, pos.getY(i) / size + 0.5);
-  const top = face.clone(); top.rotateX(-Math.PI / 2); top.translate(0, T / 2 + 0.012, 0);
-  const bot = face.clone(); bot.rotateX(Math.PI / 2); bot.rotateY(Math.PI); bot.translate(0, -T / 2 - 0.012, 0);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / size * 0.985 + 0.5, pos.getY(i) / size * 0.985 + 0.5);
+  const top = face.clone(); top.rotateX(-Math.PI / 2); top.translate(0, T / 2, 0);
+  const bot = face.clone(); bot.rotateX(Math.PI / 2); bot.rotateY(Math.PI); bot.translate(0, -T / 2, 0);
   return (GEO[kind] = { body, top, bot, size, square, r: square ? SQUARE_S * 0.56 : ROUND_R + 0.05, rb: square ? Math.hypot(SQUARE_S / 2 - SQUARE_CR, SQUARE_S / 2 - SQUARE_CR) + SQUARE_CR + 0.05 : ROUND_R + 0.05 });
 }
 
@@ -191,7 +192,7 @@ export class Table {
   }
 
   init() {
-    const renderer = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    const renderer = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -222,7 +223,7 @@ export class Table {
     // old glass rings on the lacquer
     const ringTex = ringTexture();
     this.rings = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 0; i++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: ringTex, color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
       m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6; m.position.y = 0.01; m.renderOrder = 1;
       scene.add(m); this.rings.push(m);
@@ -252,6 +253,7 @@ export class Table {
 
     // shared coaster materials
     this.fiber = fiberTexture();
+    this.hiddenMat = new THREE.MeshBasicMaterial({ visible: false });
     this.edgeMat = new THREE.MeshStandardMaterial({ map: pulpTexture(), roughness: 0.92, color: 0xf2e8d4 });
     this.blankBack = blankBackTexture();
 
@@ -344,11 +346,11 @@ export class Table {
   makeBody(data) {
     const g = geometries(data.shape === 'square' ? 'square' : 'round');
     const group = new THREE.Group();
-    const frontMat = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 0.62, bumpMap: this.fiber, bumpScale: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-    const backMat = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 0.66, bumpMap: this.fiber, bumpScale: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-    const body = new THREE.Mesh(g.body, this.edgeMat); body.castShadow = true; body.receiveShadow = true;
-    const top = new THREE.Mesh(g.top, frontMat); top.receiveShadow = true;
-    const bot = new THREE.Mesh(g.bot, backMat);
+    const frontMat = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 0.62, bumpMap: this.fiber, bumpScale: 0.9 });
+    const backMat = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 0.66, bumpMap: this.fiber, bumpScale: 0.9 });
+    const body = new THREE.Mesh(g.body, [this.hiddenMat, this.edgeMat]); body.castShadow = true; body.receiveShadow = true;
+    const top = new THREE.Mesh(g.top, frontMat); top.receiveShadow = true; top.castShadow = true;
+    const bot = new THREE.Mesh(g.bot, backMat); bot.castShadow = true;
     group.add(body, top, bot);
     const b = {
       id: data.id, data, group, frontMat, backMat, r: g.r, rb: g.rb, square: g.square, I: 0.5 * g.r * g.r,
